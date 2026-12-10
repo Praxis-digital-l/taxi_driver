@@ -27,6 +27,7 @@ import {
   type LiquidacionRecord,
   type FinancialSummary,
 } from "@/features/nomina/services/liquidacionesService";
+import { parseMesGuardado } from "@/lib/nomina";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -80,10 +81,23 @@ export default function AdminFinanzas() {
     loadData();
   }, []);
 
-  const mesesDisponibles = [
-    "enero", "febrero", "marzo", "abril", "mayo", "junio",
-    "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
-  ];
+  const mesesDisponibles = useMemo(() => {
+    const valores = new Set<string>();
+    liquidaciones.forEach((liq) => {
+      if (liq.mes) valores.add(liq.mes);
+    });
+    return Array.from(valores).sort((a, b) => {
+      const pa = parseMesGuardado(a);
+      const pb = parseMesGuardado(b);
+      const anioA = pa?.anio ?? 0;
+      const anioB = pb?.anio ?? 0;
+      if (anioA !== anioB) return anioB - anioA;
+      const mesA = pa?.mesIndex ?? -1;
+      const mesB = pb?.mesIndex ?? -1;
+      if (mesA !== mesB) return mesB - mesA;
+      return b.localeCompare(a, "es-CL");
+    });
+  }, [liquidaciones]);
 
   // Filtrado por mes y texto de búsqueda
   const liquidacionesFiltradas = useMemo(() => {
@@ -151,7 +165,7 @@ export default function AdminFinanzas() {
                 <SelectValue placeholder="Seleccionar período" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todos">Todos los meses</SelectItem>
+                <SelectItem value="todos">Todos los períodos</SelectItem>
                 {mesesDisponibles.map((m) => (
                   <SelectItem key={m} value={m} className="capitalize">
                     {m}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import PageHeader from "@/components/PageHeader";
 import NominaForm from "./NominaForm";
 import NominaResult from "./NominaResult";
@@ -6,9 +6,17 @@ import PendientesPorFirmar from "./PendientesPorFirmar";
 import Preliquidaciones from "./Preliquidaciones";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Calculator, Clock, FileClock } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Calculator, Clock, FileClock, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
-import { type DatosNomina, type ResultadoNomina, calcularNomina } from "@/lib/nomina";
+import {
+  type DatosNomina,
+  type ResultadoNomina,
+  calcularNomina,
+  fechaHoyLocalISO,
+  formatearPeriodo,
+  periodoActualISO,
+} from "@/lib/nomina";
 import {
   actualizarPreliquidacion,
   completarPreliquidacion,
@@ -20,18 +28,6 @@ import {
 
 function mensajeError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
-}
-
-function obtenerPeriodoActual() {
-  const now = new Date();
-  return {
-    mes: now.toLocaleDateString("es-CL", { month: "long" }),
-    fecha: now.toLocaleDateString("es-CL", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }),
-  };
 }
 
 export default function NominaPage() {
@@ -47,6 +43,13 @@ export default function NominaPage() {
   const [idLiquidacionActiva, setIdLiquidacionActiva] = useState<string | null>(null);
   const [guardandoPreliquidacion, setGuardandoPreliquidacion] = useState(false);
   const [formVersion, setFormVersion] = useState(0);
+  const [periodo, setPeriodo] = useState<string>(() => periodoActualISO());
+  const [fechaEmision, setFechaEmision] = useState<string>(() => fechaHoyLocalISO());
+
+  const periodoFormateado = useMemo(() => {
+    const actual = formatearPeriodo(periodo, fechaEmision);
+    return actual ?? formatearPeriodo(periodoActualISO(), fechaHoyLocalISO())!;
+  }, [periodo, fechaEmision]);
 
   const actualizarContadorPendientes = async () => {
     try {
@@ -76,7 +79,7 @@ export default function NominaPage() {
 
     try {
       if (preliquidacionActiva) {
-        const { mes, fecha } = obtenerPeriodoActual();
+        const { mes, fecha } = periodoFormateado;
         const completada = await completarPreliquidacion(
           preliquidacionActiva.id,
           res,
@@ -108,14 +111,19 @@ export default function NominaPage() {
   const handleGuardarPreliquidacion = async (datos: DatosNomina) => {
     setGuardandoPreliquidacion(true);
     try {
-      const { mes, fecha } = obtenerPeriodoActual();
+      const { mes, fecha } = periodoFormateado;
+      const datosConPeriodo: DatosNomina = {
+        ...datos,
+        periodoCalculo: periodoFormateado.periodo,
+        fechaEmision,
+      };
       if (preliquidacionActiva) {
-        await actualizarPreliquidacion(preliquidacionActiva.id, datos, mes, fecha);
+        await actualizarPreliquidacion(preliquidacionActiva.id, datosConPeriodo, mes, fecha);
         toast.success("Preliquidación actualizada", {
           description: "Los cambios ya están guardados como borrador.",
         });
       } else {
-        await guardarPreliquidacion(datos, mes, fecha);
+        await guardarPreliquidacion(datosConPeriodo, mes, fecha);
         toast.success("Preliquidación guardada", {
           description: "Puedes retomarla desde la pestaña Preliquidaciones.",
         });
@@ -166,6 +174,13 @@ export default function NominaPage() {
     setResultado(null);
     setFormVersion((v) => v + 1);
     setTabActiva("calcular");
+
+    if (liq.datos_nomina.periodoCalculo) {
+      setPeriodo(liq.datos_nomina.periodoCalculo);
+    }
+    if (liq.datos_nomina.fechaEmision) {
+      setFechaEmision(liq.datos_nomina.fechaEmision);
+    }
   };
 
   const formProps = {
@@ -186,7 +201,8 @@ export default function NominaPage() {
       />
 
       <Tabs value={tabActiva} onValueChange={setTabActiva} className="w-full">
-        <TabsList className="grid w-full sm:w-[600px] grid-cols-3 border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-950">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="grid w-full grid-cols-3 border border-slate-200 bg-white p-1 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:w-auto">
           <TabsTrigger value="calcular" className="gap-2 text-xs data-[state=active]:bg-slate-900 data-[state=active]:text-white dark:data-[state=active]:bg-slate-100 dark:data-[state=active]:text-slate-900">
             <Calculator className="h-4 w-4" />
             Cálculo de Nómina
@@ -211,6 +227,45 @@ export default function NominaPage() {
           </TabsTrigger>
         </TabsList>
 
+          <div className="flex min-h-10 flex-wrap items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-2 py-2 shadow-sm dark:border-slate-800 dark:bg-slate-950 sm:flex-nowrap sm:self-auto sm:py-1.5">
+            <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="hidden text-[11px] text-muted-foreground sm:inline">Período</span>
+              <Input
+                id="periodo-nomina"
+                type="month"
+                value={periodo}
+                max={periodoActualISO()}
+                onChange={(e) => setPeriodo(e.target.value || periodoActualISO())}
+                className="h-8 w-full min-w-[170px] text-xs sm:w-[190px]"
+                title="Mes y año que se está liquidando"
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="hidden text-[11px] text-muted-foreground sm:inline">Emisión</span>
+              <Input
+                id="emision-nomina"
+                type="date"
+                value={fechaEmision}
+                onChange={(e) => setFechaEmision(e.target.value || fechaHoyLocalISO())}
+                className="h-8 w-full min-w-[170px] text-xs sm:w-[190px]"
+                title="Fecha en que se emite el documento (por defecto hoy)"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPeriodo(periodoActualISO());
+                setFechaEmision(fechaHoyLocalISO());
+              }}
+              className="text-[11px] text-muted-foreground underline underline-offset-4 hover:text-foreground cursor-pointer"
+              title="Restablecer al período y fecha actuales"
+            >
+              Hoy
+            </button>
+          </div>
+        </div>
+
         <TabsContent value="calcular" className="mt-6">
           {resultado ? (
             <div className="grid gap-6 lg:grid-cols-2">
@@ -219,6 +274,7 @@ export default function NominaPage() {
                 <NominaResult
                   key={`${resultado.trabajadorId}-${calculoVersion}`}
                   resultado={resultado}
+                  periodo={periodoFormateado}
                   idLiquidacion={idLiquidacionActiva}
                   onGuardadoPendiente={actualizarContadorPendientes}
                   onActualizadoPendientes={actualizarContadorPendientes}

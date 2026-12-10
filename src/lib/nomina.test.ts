@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { calcularNomina, validarDatosNomina, type DatosNomina } from "./nomina";
+import {
+  calcularNomina,
+  validarDatosNomina,
+  fechaHoyLocalISO,
+  periodoActualISO,
+  formatearPeriodo,
+  parseMesGuardado,
+  type DatosNomina,
+} from "./nomina";
 
 const BASE: DatosNomina = {
   trabajadorId: "worker-1",
@@ -128,5 +136,33 @@ describe("validarDatosNomina", () => {
     });
 
     expect(errores).toHaveLength(0);
+  });
+});
+
+describe("fechas de nómina", () => {
+  it("fechaHoyLocalISO usa la fecha local (sin desfase UTC)", () => {
+    const fecha = new Date(2025, 10, 30, 23, 30);
+    expect(fechaHoyLocalISO(fecha)).toBe("2025-11-30");
+    expect(periodoActualISO(fecha)).toBe("2025-11");
+  });
+
+  it("formatearPeriodo incluye el año en la etiqueta del mes", () => {
+    const periodo = formatearPeriodo("2025-11", "2025-12-09");
+
+    expect(periodo).not.toBeNull();
+    expect(periodo?.periodo).toBe("2025-11");
+    expect(periodo?.mes).toBe("noviembre 2025");
+    expect(periodo?.fecha).toContain("2025");
+  });
+
+  it("formatearPeriodo devuelve null con un período inválido", () => {
+    expect(formatearPeriodo("noviembre")).toBeNull();
+    expect(formatearPeriodo("2025-13")).toBeNull();
+  });
+
+  it("parseMesGuardado reconoce períodos con y sin año", () => {
+    expect(parseMesGuardado("noviembre 2025")).toEqual({ anio: 2025, mesIndex: 10 });
+    expect(parseMesGuardado("diciembre")).toEqual({ anio: null, mesIndex: 11 });
+    expect(parseMesGuardado("no-es-un-mes")).toBeNull();
   });
 });

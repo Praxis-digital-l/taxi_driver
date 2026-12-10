@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import NominaForm from "./NominaForm";
@@ -123,5 +123,39 @@ describe("NominaForm al reabrir una preliquidación", () => {
       expect(screen.getAllByText(/PSXJ-30/).length).toBeGreaterThanOrEqual(2);
     });
     expect(screen.queryByText(/no tiene vehículos asignados/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("NominaForm al calcular otros descuentos", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.localStorage.clear();
+  });
+
+  it("envía los 'otros descuentos' con su monto real al calcular", async () => {
+    configurarCatalogo([vehiculo], []);
+    const onCalcular = vi.fn();
+
+    render(
+      <NominaForm
+        onCalcular={onCalcular}
+        onGuardarPreliquidacion={vi.fn()}
+        datosIniciales={{
+          ...datos,
+          descuentosExtra: [{ descripcion: "Multa", monto: 20000 }],
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/PSXJ-30/).length).toBeGreaterThanOrEqual(1);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /calcular nómina/i }));
+
+    await waitFor(() => expect(onCalcular).toHaveBeenCalledTimes(1));
+
+    const enviado = onCalcular.mock.calls[0][0] as DatosNomina;
+    expect(enviado.descuentosExtra).toContainEqual({ descripcion: "Multa", monto: 20000 });
   });
 });

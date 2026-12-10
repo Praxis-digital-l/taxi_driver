@@ -378,10 +378,12 @@ export default function NominaForm({
   };
 
   const construirDatosNomina = (): DatosNomina => {
-    const parseNum = (key: string): number => {
-      const digits = (values[key] || "").replace(/\D/g, "");
+    const parseMonto = (valor: string): number => {
+      const digits = (valor || "").replace(/\D/g, "");
       return digits ? parseInt(digits, 10) : 0;
     };
+
+    const parseNum = (key: string): number => parseMonto(values[key] || "");
 
     const tag = crearDescuentosTAG();
     for (const { key, label } of autopistas) {
@@ -405,7 +407,7 @@ export default function NominaForm({
       prestamo: parseNum("prestamo"),
       descuentosExtra: otrosDescuentos.map(({ descripcion, monto }) => ({
         descripcion: descripcion.trim(),
-        monto: parseNum(monto),
+        monto: parseMonto(monto),
       })),
       efectivoMonto: parseNum("efectivoMonto"),
       vehicle_id: selectedVehicle?.id || "",
@@ -552,12 +554,12 @@ export default function NominaForm({
                 </div>
                 <div className="min-w-0 space-y-0.5">
                   <p className="font-heading font-medium text-sm truncate text-slate-900 dark:text-slate-100">{selectedConductor.full_name}</p>
-                  <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <Mail className="h-3 w-3" /> {selectedConductor.email}
+                  <div className="flex flex-col gap-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center gap-1 truncate">
+                      <Mail className="h-3 w-3 shrink-0" /> <span className="truncate">{selectedConductor.email}</span>
                     </span>
-                    <span className="flex items-center gap-1">
-                      <Fingerprint className="h-3 w-3" /> {selectedConductor.rut}
+                    <span className="flex items-center gap-1 truncate">
+                      <Fingerprint className="h-3 w-3 shrink-0" /> <span className="truncate">{selectedConductor.rut}</span>
                     </span>
                   </div>
                 </div>
