@@ -13,6 +13,7 @@ import {
   normalizarTexto,
   type PeriodoRendimiento,
 } from "@/lib/rendimientoActivos";
+import { parseMesGuardado } from "@/lib/nomina";
 
 export type AssetDocument = {
   id: string;
@@ -89,6 +90,21 @@ export function obtenerPeriodoLiquidacion(
   const nombreMes = normalizarTexto(liquidacion.mes);
   const indice = MESES.findIndex((mes) => normalizarTexto(mes) === nombreMes);
   if (indice < 0) {
+    // Los registros nuevos guardan el período como "mes año" (ej. "diciembre 2025").
+    const parsed = parseMesGuardado(liquidacion.mes);
+    if (parsed) {
+      const mes = parsed.mesIndex + 1;
+      if (parsed.anio != null) {
+        return { anio: parsed.anio, mes };
+      }
+      let anio = anioCreado;
+      if (mes > mesCreado && mes - mesCreado > 6) {
+        anio -= 1;
+      } else if (mesCreado > mes && mesCreado - mes > 6) {
+        anio += 1;
+      }
+      return { anio, mes };
+    }
     return { anio: anioCreado, mes: mesCreado };
   }
 

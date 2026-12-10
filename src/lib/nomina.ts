@@ -29,6 +29,8 @@ export type DatosNomina = {
   vehicle_make?: string | null;
   vehicle_model?: string | null;
   vehicle_year?: number | null;
+  periodoCalculo?: string;
+  fechaEmision?: string;
 };
 
 export type DetalleDescuento = {
@@ -130,6 +132,105 @@ export function validarDatosNomina(data: Partial<DatosNomina>): ErrorValidacion[
   }
 
   return errores;
+}
+
+const MESES_ES = [
+  "enero",
+  "febrero",
+  "marzo",
+  "abril",
+  "mayo",
+  "junio",
+  "julio",
+  "agosto",
+  "septiembre",
+  "octubre",
+  "noviembre",
+  "diciembre",
+];
+
+/** Fecha de hoy en formato local `YYYY-MM-DD` (sin desfase UTC). */
+export function fechaHoyLocalISO(now: Date = new Date()): string {
+  const anio = now.getFullYear();
+  const mes = String(now.getMonth() + 1).padStart(2, "0");
+  const dia = String(now.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+}
+
+/** Período actual en formato `YYYY-MM`. */
+export function periodoActualISO(now: Date = new Date()): string {
+  return fechaHoyLocalISO(now).slice(0, 7);
+}
+
+export type PeriodoNomina = {
+  /** Período normalizado `YYYY-MM`. */
+  periodo: string;
+  /** Etiqueta legible del período, ej. "diciembre 2025". */
+  mes: string;
+  /** Fecha de emisión legible, ej. "9 de diciembre de 2025". */
+  fecha: string;
+};
+
+function parsePeriodoISO(periodo: string | null | undefined): { anio: number; mesIndex: number } | null {
+  if (!periodo) return null;
+  const match = /^(\d{4})-(\d{2})$/.exec(periodo.trim());
+  if (!match) return null;
+  const anio = Number(match[1]);
+  const mesIndex = Number(match[2]) - 1;
+  if (!Number.isInteger(anio) || mesIndex < 0 || mesIndex > 11) return null;
+  return { anio, mesIndex };
+}
+
+function parseFechaISO(fecha: string | null | undefined): Date | null {
+  if (!fecha) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fecha.trim());
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * Construye las etiquetas de período y emisión a partir del período (`YYYY-MM`)
+ * y de la fecha de emisión (`YYYY-MM-DD`). Si faltan datos, usa hoy.
+ */
+export function formatearPeriodo(
+  periodo: string | null | undefined,
+  fechaEmision?: string | null,
+): PeriodoNomina | null {
+  const parsed = parsePeriodoISO(periodo);
+  if (!parsed) return null;
+
+  const { anio, mesIndex } = parsed;
+  const periodoNormalizado = `${anio}-${String(mesIndex + 1).padStart(2, "0")}`;
+  const mes = `${MESES_ES[mesIndex]} ${anio}`;
+
+  const emision = parseFechaISO(fechaEmision) ?? new Date();
+  const fecha = emision.toLocaleDateString("es-CL", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+
+  return { periodo: periodoNormalizado, mes, fecha };
+}
+
+/**
+ * Interpreta de forma flexible el campo `mes` guardado en una liquidación,
+ * que puede ser solo el nombre del mes ("diciembre", legacy) o incluir el año
+ * ("diciembre 2025"). Devuelve `null` si no se reconoce.
+ */
+export function parseMesGuardado(valor: string | null | undefined): {
+  anio: number | null;
+  mesIndex: number;
+} | null {
+  if (!valor) return null;
+  const normalizado = valor.trim().toLowerCase();
+  const match = /([a-záéíóú]+)\s*(\d{4})?/.exec(normalizado);
+  if (!match) return null;
+  const mesIndex = MESES_ES.indexOf(match[1]);
+  if (mesIndex < 0) return null;
+  const anio = match[2] ? Number(match[2]) : null;
+  return { anio, mesIndex };
 }
 
 export function calcularNomina(data: DatosNomina): ResultadoNomina {

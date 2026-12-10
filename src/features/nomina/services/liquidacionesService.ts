@@ -127,6 +127,8 @@ function parseDatosNomina(value: Json | null | undefined): DatosNomina | null {
     vehicle_make: obj.vehicle_make == null ? null : String(obj.vehicle_make),
     vehicle_model: obj.vehicle_model == null ? null : String(obj.vehicle_model),
     vehicle_year: obj.vehicle_year == null ? null : numero(obj.vehicle_year),
+    periodoCalculo: obj.periodoCalculo == null ? undefined : String(obj.periodoCalculo),
+    fechaEmision: obj.fechaEmision == null ? undefined : String(obj.fechaEmision),
   };
 }
 

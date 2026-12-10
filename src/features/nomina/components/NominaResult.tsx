@@ -5,7 +5,7 @@ import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
 import { Mail, Fingerprint, FileDown, Send, SendToBack, PenTool, CheckCircle2, Copy, ExternalLink, ShieldCheck, Truck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { type ResultadoNomina } from "@/lib/nomina";
+import { type ResultadoNomina, type PeriodoNomina } from "@/lib/nomina";
 import {
   actualizarFirmaIniciada,
   blobToBase64,
@@ -34,6 +34,7 @@ const MONEDA = new Intl.NumberFormat("es-CL", {
 
 interface NominaResultProps {
   resultado: ResultadoNomina;
+  periodo: PeriodoNomina;
   idLiquidacion?: string | null;
   onGuardadoPendiente?: () => void;
   onActualizadoPendientes?: () => void;
@@ -50,6 +51,7 @@ function Fila({ concepto, monto, esTotal = false }: { concepto: string; monto: n
 
 export default function NominaResult({
   resultado,
+  periodo,
   idLiquidacion,
   onGuardadoPendiente,
   onActualizadoPendientes,
@@ -58,13 +60,8 @@ export default function NominaResult({
   const [descargando, setDescargando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const { toast } = useToast();
+  const { mes, fecha } = periodo;
   const now = new Date();
-  const mes = now.toLocaleDateString("es-CL", { month: "long" });
-  const fecha = now.toLocaleDateString("es-CL", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
 
   const generarPDF = async (): Promise<Blob | null> => {
     if (!cardRef.current) return null;
@@ -443,7 +440,7 @@ export default function NominaResult({
                 TRANSPORTES EL MONTAÑEZ
               </span>
               <span className="block">
-                RUT 77.777.777-7 · Documento generado electrónicamente
+                RUT 77.611.481- 2 · Documento generado electrónicamente
               </span>
               <span className="block text-slate-400">
                 Si tiene dudas sobre esta liquidación, contacte a administración.
